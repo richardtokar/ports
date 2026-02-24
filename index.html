@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Port Labeling Activity</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --ok: #15803d;
+      --bad: #b91c1c;
+      --line: #d1d5db;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      min-height: 100vh;
+      touch-action: manipulation;
+    }
+
+    .app {
+      max-width: 940px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 1.35rem;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .image-wrap {
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    #portImage {
+      width: 100%;
+      max-width: 860px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      display: block;
+      margin: 0 auto;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .targets {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(80px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .target {
+      border: 2px dashed #94a3b8;
+      border-radius: 10px;
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      background: #f8fafc;
+      position: relative;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .target .label {
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+
+    .target .value {
+      font-size: 0.9rem;
+      color: #0f172a;
+      text-align: center;
+      min-height: 1.2em;
+    }
+
+    .target.highlight {
+      border-color: var(--accent);
+      background: #dbeafe;
+    }
+
+    .target.correct {
+      border-color: var(--ok);
+      background: #dcfce7;
+    }
+
+    .target.wrong {
+      border-color: var(--bad);
+      background: #fee2e2;
+    }
+
+    .bank {
+      border: 2px dashed #9ca3af;
+      border-radius: 12px;
+      min-height: 90px;
+      padding: 10px;
+      background: #ffffff;
+      margin-bottom: 12px;
+    }
+
+    .bank-header {
+      font-weight: 700;
+      color: #374151;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+    }
+
+    .tile-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tile {
+      border: 1px solid #64748b;
+      background: #f1f5f9;
+      color: #0f172a;
+      border-radius: 999px;
+      padding: 8px 12px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      font-weight: 600;
+    }
+
+    .tile.dragging {
+      opacity: 0.75;
+      cursor: grabbing;
+      position: fixed;
+      z-index: 1000;
+      pointer-events: none;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.22);
+    }
+
+    .tile.selected {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+      background: #dbeafe;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button {
+      border: 1px solid #1e40af;
+      color: #fff;
+      background: #2563eb;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      border-color: #374151;
+      background: #4b5563;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    #score {
+      font-weight: 700;
+      margin-left: 4px;
+      color: #111827;
+    }
+
+    .hint {
+      color: var(--muted);
+      margin: 10px 2px 0;
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 700px) {
+      .targets {
+        grid-template-columns: repeat(3, minmax(80px, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Port Labeling Activity</h1>
+    <section class="panel" aria-live="polite">
+      <div class="image-wrap">
+        <img id="portImage" src="ports.png" alt="Image of computer ports labeled A through F" draggable="false" />
+      </div>
+
+      <div id="targets" class="targets"></div>
+
+      <div id="bank" class="bank" aria-label="Tile bank" tabindex="0">
+        <div class="bank-header">Tile Bank (drag here to return, or tap bank after selecting placed tile)</div>
+        <div id="tileWrap" class="tile-wrap"></div>
+      </div>
+
+      <div class="controls">
+        <button id="submitBtn" type="button">Submit</button>
+        <button id="resetBtn" class="secondary" type="button">Reset</button>
+        <div id="score" aria-live="polite"></div>
+      </div>
+
+      <p class="hint">Drag tiles to targets. Tap-to-place also works: tap a tile, then tap a target. To return a placed tile, drag it to bank or tap the placed tile then tap the bank.</p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const answers = {
+        A: 'HDMI',
+        B: 'VGA',
+        C: 'Ethernet',
+        D: 'DVI',
+        E: 'USB 3.0',
+        F: 'Audio'
+      };
+
+      const labels = Object.keys(answers);
+      const tileNames = Object.values(answers);
+
+      const state = {
+        placements: {},
+        tileToTarget: {},
+        selectedTile: null,
+        locked: false,
+        drag: null
+      };
+
+      const targetsEl = document.getElementById('targets');
+      const tileWrapEl = document.getElementById('tileWrap');
+      const bankEl = document.getElementById('bank');
+      const submitBtn = document.getElementById('submitBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const scoreEl = document.getElementById('score');
+
+      function shuffle(list) {
+        const arr = [...list];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function clearSelection() {
+        state.selectedTile = null;
+        document.querySelectorAll('.tile.selected').forEach((el) => el.classList.remove('selected'));
+      }
+
+      function renderTargets() {
+        targetsEl.innerHTML = '';
+        labels.forEach((label) => {
+          const target = document.createElement('button');
+          target.type = 'button';
+          target.className = 'target';
+          target.dataset.target = label;
+          target.innerHTML = `<div class="label">${label}</div><div class="value"></div>`;
+          targetsEl.appendChild(target);
+        });
+      }
+
+      function renderTiles() {
+        tileWrapEl.innerHTML = '';
+        const shuffled = shuffle(tileNames);
+        shuffled.forEach((name) => {
+          const tile = createTile(name);
+          tileWrapEl.appendChild(tile);
+        });
+      }
+
+      function createTile(name) {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'tile';
+        tile.dataset.tile = name;
+        tile.textContent = name;
+        return tile;
+      }
+
+      function setTargetValue(targetLabel, tileName) {
+        const target = targetsEl.querySelector(`.target[data-target="${targetLabel}"]`);
+        target.querySelector('.value').textContent = tileName || '';
+      }
+
+      function placeTile(tileName, targetLabel) {
+        if (state.locked) return;
+
+        const previousTarget = state.tileToTarget[tileName];
+        if (previousTarget) {
+          state.placements[previousTarget] = null;
+          setTargetValue(previousTarget, '');
+        }
+
+        const occupyingTile = state.placements[targetLabel];
+        if (occupyingTile && occupyingTile !== tileName) {
+          state.tileToTarget[occupyingTile] = null;
+          const existingTileEl = document.querySelector(`.tile[data-tile="${CSS.escape(occupyingTile)}"]`);
+          if (existingTileEl) {
+            tileWrapEl.appendChild(existingTileEl);
+          }
+        }
+
+        state.placements[targetLabel] = tileName;
+        state.tileToTarget[tileName] = targetLabel;
+        setTargetValue(targetLabel, tileName);
+
+        const tileEl = document.querySelector(`.tile[data-tile="${CSS.escape(tileName)}"]`);
+        const targetEl = targetsEl.querySelector(`.target[data-target="${targetLabel}"]`);
+        if (tileEl && targetEl) {
+          targetEl.appendChild(tileEl);
+          tileEl.classList.remove('selected');
+        }
+
+        clearSelection();
+      }
+
+      function returnTileToBank(tileName) {
+        if (state.locked) return;
+        const fromTarget = state.tileToTarget[tileName];
+        if (fromTarget) {
+          state.placements[fromTarget] = null;
+          setTargetValue(fromTarget, '');
+        }
+        state.tileToTarget[tileName] = null;
+        const tileEl = document.querySelector(`.tile[data-tile="${CSS.escape(tileName)}"]`);
+        if (tileEl) {
+          tileWrapEl.appendChild(tileEl);
+          tileEl.classList.remove('selected');
+        }
+        clearSelection();
+      }
+
+      function elementAtPoint(x, y) {
+        return document.elementFromPoint(x, y);
+      }
+
+      function closestTarget(node) {
+        return node ? node.closest('.target') : null;
+      }
+
+      function pointerDownTile(e) {
+        const tile = e.target.closest('.tile');
+        if (!tile || state.locked) return;
+
+        e.preventDefault();
+        clearSelection();
+        state.selectedTile = tile.dataset.tile;
+        tile.classList.add('selected');
+
+        const rect = tile.getBoundingClientRect();
+        state.drag = {
+          pointerId: e.pointerId,
+          tile,
+          tileName: tile.dataset.tile,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top,
+          moved: false,
+          originParent: tile.parentElement,
+          originNextSibling: tile.nextElementSibling
+        };
+
+        tile.setPointerCapture(e.pointerId);
+      }
+
+      function pointerMove(e) {
+        const drag = state.drag;
+        if (!drag || e.pointerId !== drag.pointerId || state.locked) return;
+
+        const moveX = Math.abs(e.clientX - (drag.lastX ?? e.clientX));
+        const moveY = Math.abs(e.clientY - (drag.lastY ?? e.clientY));
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+        if (moveX + moveY > 2) drag.moved = true;
+
+        if (drag.moved && !drag.tile.classList.contains('dragging')) {
+          drag.tile.classList.add('dragging');
+          document.body.appendChild(drag.tile);
+        }
+
+        if (drag.tile.classList.contains('dragging')) {
+          drag.tile.style.left = `${e.clientX - drag.offsetX}px`;
+          drag.tile.style.top = `${e.clientY - drag.offsetY}px`;
+          document.querySelectorAll('.target.highlight').forEach((t) => t.classList.remove('highlight'));
+          const under = elementAtPoint(e.clientX, e.clientY);
+          const target = closestTarget(under);
+          if (target) target.classList.add('highlight');
+        }
+      }
+
+      function pointerUp(e) {
+        const drag = state.drag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+
+        drag.tile.releasePointerCapture(e.pointerId);
+        document.querySelectorAll('.target.highlight').forEach((t) => t.classList.remove('highlight'));
+
+        if (drag.tile.classList.contains('dragging')) {
+          drag.tile.classList.remove('dragging');
+          drag.tile.style.left = '';
+          drag.tile.style.top = '';
+
+          const under = elementAtPoint(e.clientX, e.clientY);
+          const target = closestTarget(under);
+          const bankHit = !!(under && under.closest('#bank'));
+
+          if (target) {
+            placeTile(drag.tileName, target.dataset.target);
+          } else if (bankHit) {
+            returnTileToBank(drag.tileName);
+          } else {
+            drag.originParent.insertBefore(drag.tile, drag.originNextSibling);
+          }
+        }
+
+        state.drag = null;
+      }
+
+      function clickHandler(e) {
+        if (state.locked) return;
+
+        const tile = e.target.closest('.tile');
+        const target = e.target.closest('.target');
+        const bankClick = e.target.closest('#bank');
+
+        if (tile) {
+          const tileName = tile.dataset.tile;
+          if (state.selectedTile === tileName) {
+            clearSelection();
+          } else {
+            clearSelection();
+            state.selectedTile = tileName;
+            tile.classList.add('selected');
+          }
+          return;
+        }
+
+        if (target && state.selectedTile) {
+          placeTile(state.selectedTile, target.dataset.target);
+          return;
+        }
+
+        if (bankClick && state.selectedTile && state.tileToTarget[state.selectedTile]) {
+          returnTileToBank(state.selectedTile);
+        }
+      }
+
+      function submit() {
+        state.locked = true;
+        clearSelection();
+        submitBtn.disabled = true;
+
+        let score = 0;
+        labels.forEach((label) => {
+          const target = targetsEl.querySelector(`.target[data-target="${label}"]`);
+          const placed = state.placements[label];
+          target.classList.remove('correct', 'wrong');
+          if (placed && placed === answers[label]) {
+            score += 1;
+            target.classList.add('correct');
+          } else {
+            target.classList.add('wrong');
+          }
+        });
+
+        scoreEl.textContent = `Score: ${score}/6`;
+      }
+
+      function reset() {
+        state.placements = {};
+        state.tileToTarget = {};
+        state.locked = false;
+        state.drag = null;
+        clearSelection();
+        submitBtn.disabled = false;
+        scoreEl.textContent = '';
+
+        renderTargets();
+        renderTiles();
+      }
+
+      document.addEventListener('pointerdown', pointerDownTile);
+      document.addEventListener('pointermove', pointerMove);
+      document.addEventListener('pointerup', pointerUp);
+      document.addEventListener('click', clickHandler);
+      submitBtn.addEventListener('click', submit);
+      resetBtn.addEventListener('click', reset);
+
+      reset();
+    })();
+  </script>
+</body>
+</html>
