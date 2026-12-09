@@ -307,7 +307,8 @@
 
       function setTargetValue(targetLabel, tileName) {
         const target = targetsEl.querySelector(`.target[data-target="${targetLabel}"]`);
-        target.querySelector('.value').textContent = tileName || '';
+        // The placed tile itself shows the name in the box, so keep this text empty to avoid showing it twice.
+        target.querySelector('.value').textContent = '';
       }
 
       function placeTile(tileName, targetLabel) {
@@ -371,9 +372,6 @@
         if (!tile || state.locked) return;
 
         e.preventDefault();
-        clearSelection();
-        state.selectedTile = tile.dataset.tile;
-        tile.classList.add('selected');
 
         const rect = tile.getBoundingClientRect();
         state.drag = {
@@ -438,13 +436,17 @@
           } else {
             drag.originParent.insertBefore(drag.tile, drag.originNextSibling);
           }
+
+          // Ignore the click the browser fires right after a drag, so a drop is not treated as a tap.
+          state.suppressClick = true;
+          setTimeout(() => { state.suppressClick = false; }, 0);
         }
 
         state.drag = null;
       }
 
       function clickHandler(e) {
-        if (state.locked) return;
+        if (state.locked || state.suppressClick) return;
 
         const tile = e.target.closest('.tile');
         const target = e.target.closest('.target');
